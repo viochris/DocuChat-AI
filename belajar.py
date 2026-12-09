@@ -103,7 +103,7 @@ with st.sidebar:
             **Step 5: Switching Topics (Crucial!)**
             When moving to a new subject (e.g., from Law to Biology):
             1. Remove old files (click 'x' on file).
-            2. **Click 'Reset Conversation'**.
+            2. **Click 'Clear Conversation'**.
             3. Upload new files.
               
             *Why Reset?* Deleting files is not enough. The AI still remembers the **Chat History**. If you don't reset, it will hallucinate information from the deleted files.  
@@ -113,7 +113,7 @@ with st.sidebar:
             - *Specific:* "Summarize the methodology in the PDF."
             - *Comparative:* "What is the difference between file A and file B?"
             - *Study Aid:* "Generate 10 practice questions with answers to test my understanding."
-            - *Clean Slate:* Always click **Reset Conversation** when switching topics!
+            - *Clean Slate:* Always click **Clear Conversation** when switching topics!
             """
         )
 
