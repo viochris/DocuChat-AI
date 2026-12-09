@@ -122,7 +122,7 @@ with st.sidebar:
         st.markdown(
             """
             **Q: What is an LLM?**  
-            A: LLM (Large Language Model) is an AI trained on massive amounts of text to understand and generate human-like language. This app uses Google's **Gemini 2.5 Flash** model to analyze your documents.
+            A: LLM (Large Language Model) is an AI trained on massive amounts of text to understand and generate human-like language. This app uses Google's **Gemini 3.5 Flash** model to analyze your documents.
 
             **Q: Why does it discuss old/deleted files?**  
             A: The AI remembers the *entire conversation history*. If you upload new files but don't clear the history, the AI might still refer to the old context.
@@ -135,7 +135,7 @@ with st.sidebar:
             A: This app uses a "Full Context" method. It re-reads every page of your documents for *every* question to ensure maximum accuracy (no hallucination).
 
             **Q: Can I upload scanned PDFs?**  
-            A: Yes, Gemini 2.5 Flash has Vision capabilities and can read text from images/scans.
+            A: Yes, Gemini 3.5 Flash has Vision capabilities and can read text from images/scans.
 
             **Q: What is the file size limit?**  
             A: Streamlit defaults to 200MB per file, which is sufficient for most large e-books or reports.
@@ -246,7 +246,7 @@ if prompt_text:
             # STEP 5: GENERATION & STREAMING
             # Configure system instructions, safety thresholds, and stream response
             # ------------------------------------------------------------------
-            st.write("⚡ Gemini 2.5 Flash is thinking...")
+            st.write("⚡ Gemini 3.5 Flash is thinking...")
             
             # System instruction enforcing grounding, citation, and target language
             system_instruction = f"""
