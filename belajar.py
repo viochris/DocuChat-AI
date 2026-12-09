@@ -1,14 +1,24 @@
+# ==============================================================================
+# 0. REQUIRED LIBRARIES & DEPENDENCIES
+# ==============================================================================
+# Standard library for execution timing
 import time
+
+# Web framework and Google GenAI SDK for multimodal document processing
 import streamlit as st
 from google import genai
 from google.genai import types
 
-# --- 1. SESSION STATE MANAGEMENT ---
+
+# ==============================================================================
+# 1. SESSION STATE MANAGEMENT
+# ==============================================================================
+# Callback function to clear chat history and reset the active session
 def reset_state():
     """Clear chat history to start a fresh conversation session."""
     st.session_state["message"] = []
 
-# Initialize Session State variables if they don't exist
+# Initialize default session state keys if not already present
 if "api_key" not in st.session_state:
     st.session_state["api_key"] = ""
 if "message" not in st.session_state:
@@ -16,7 +26,11 @@ if "message" not in st.session_state:
 if "document" not in st.session_state:
     st.session_state["document"] = None
 
-# --- 2. PAGE CONFIGURATION ---
+
+# ==============================================================================
+# 2. PAGE CONFIGURATION & HEADER
+# ==============================================================================
+# Configure page layout, title, and introductory description
 st.set_page_config(page_title="DocuChat AI", page_icon="📚", layout="wide")
 st.title("🤖 DocuChat: Chat with your Documents")
 st.markdown(
@@ -25,29 +39,31 @@ st.markdown(
     """
 )
 
-# --- 3. SIDEBAR CONFIGURATION ---
+
+# ==============================================================================
+# 3. SIDEBAR CONFIGURATION & KNOWLEDGE BASE CONTROLS
+# ==============================================================================
 with st.sidebar:
     st.header("⚙️ System Configuration")
 
-    # Securely capture API Key
+    # Securely capture the Google Gemini API key
     google_api_key = st.text_input("🔑 Enter Google API Key", type="password")
     st.session_state["api_key"] = google_api_key
 
-    # Language Selection Widget
-    # This variable stores the user's choice to be injected into the system prompt later
+    # Language selection widget for enforcing the AI's output language
     target_language = st.selectbox(
-        "🌐 Response Language",          # Label with an icon for better visibility
-        options=["English", "Indonesian"], # List of available languages for the AI's output
-        index=0,                         # Default to "English" (index 0) to ensure the prompt is never empty/None
-        help="The AI will answer your questions in this selected language, regardless of the document's language." # Tooltip to explain functionality
+        "🌐 Response Language",
+        options=["English", "Indonesian"],
+        index=0,
+        help="The AI will answer your questions in this selected language, regardless of the document's language."
     )
 
-    # Button to clear history
+    # Button to clear conversation history
     st.button("🔄 Clear Conversation", on_click=reset_state)
 
     st.divider()
 
-    # File Uploader Widget
+    # Multi-file uploader widget for supported document formats
     uploaded_files = st.file_uploader(
         label="📂 Upload Knowledge Base",
         type=["pdf", "txt", "md"],
@@ -55,7 +71,7 @@ with st.sidebar:
         help="Supported formats: PDF, TXT, MD. The AI will analyze text content from these files."
     )
 
-    # Feedback on file upload status
+    # Display upload status feedback
     if uploaded_files:
         st.success(f"✅ {len(uploaded_files)} File(s) Ready for Analysis")
     else:
@@ -63,7 +79,10 @@ with st.sidebar:
 
     st.divider()
 
-    # --- 1. HOW TO USE  ---
+    # --------------------------------------------------------------------------
+    # DOCUMENTATION & HELP EXPANDERS
+    # --------------------------------------------------------------------------
+    # Step-by-step usage guide
     with st.expander("📖 How to Use"):
         st.markdown(
             """
@@ -91,14 +110,14 @@ with st.sidebar:
             *Why Start Fresh?* Mixing unrelated files (e.g., Law + Math) confuses the model, wastes tokens/energy, and slows down the app.
 
             **💡 Pro Tips:**
-            * *Specific:* "Summarize the methodology in the PDF."
-            * *Comparative:* "What is the difference between file A and file B?"
-            * *Study Aid:* "Generate 10 practice questions with answers to test my understanding."
-            * *Clean Slate:* Always click **Reset Conversation** when switching topics!
+            - *Specific:* "Summarize the methodology in the PDF."
+            - *Comparative:* "What is the difference between file A and file B?"
+            - *Study Aid:* "Generate 10 practice questions with answers to test my understanding."
+            - *Clean Slate:* Always click **Reset Conversation** when switching topics!
             """
         )
 
-    # --- 2. FAQ (FORMATTED MARKDOWN) ---
+    # Frequently Asked Questions
     with st.expander("❓ FAQ"):
         st.markdown(
             """
@@ -123,46 +142,53 @@ with st.sidebar:
             """
         )
 
-# Warning if API Key is missing to prevent errors
+# Global guard warning when the API key is missing
 if not st.session_state["api_key"]:
     st.warning("⚠️ Access Denied: Please provide a valid Google API Key in the sidebar.")
 
-# --- 4. DISPLAY CHAT HISTORY ---
-# Iterate through the session state and render previous messages
+
+# ==============================================================================
+# 4. CHAT HISTORY RENDERING
+# ==============================================================================
+# Iterate through session state and display previous conversation messages
 for msg in st.session_state["message"]:
     with st.chat_message(msg["role"]):
         st.markdown(msg['content'])
 
-# --- 5. MAIN CHAT INPUT & LOGIC ---
-# Capture user input from the chat bar
+
+# ==============================================================================
+# 5. MAIN CHAT INPUT & AI PROCESSING WORKFLOW
+# ==============================================================================
+# Capture user query from the chat input bar
 prompt_text = st.chat_input(placeholder="Ask specific questions about your documents...")
 
 if prompt_text:
-    # A. Display User Message immediately in the UI
+    # Append and render the user's message immediately
     st.session_state["message"].append({"role": "human", "content": prompt_text})
     with st.chat_message("human"):
         st.markdown(prompt_text)
 
-    # B. AI Processing Logic
+    # Execute the document analysis and generation pipeline
     try:
-        # Status container to show the backend process steps (UX improvement)
+        # Status container to display backend orchestration progress
         with st.status("🚀 Orchestrating AI Workflow...", expanded=True) as status:
             
-            # Initialize Gemini Client
+            # Initialize the Google GenAI client
             client = genai.Client(api_key=st.session_state["api_key"])
             content_parts = []
 
-            # --- STEP 1: DOCUMENT INGESTION ---
-            # Converting uploaded files into a format Gemini can understand
+            # ------------------------------------------------------------------
+            # STEP 1: DOCUMENT INGESTION
+            # Convert uploaded files into binary parts or delimited text blocks
+            # ------------------------------------------------------------------
             st.write("📂 Parsing and digitizing document content...")
             
             if uploaded_files:
                 for uploaded_file in uploaded_files:
-                    # Normalize filename to handle case sensitivity
                     filename = uploaded_file.name.lower()
                     
                     if filename.endswith('.pdf'):
-                        # Handle PDF: Send as Binary Data (Blob)
+                        # Attach PDF files directly as binary blobs
                         content_parts.append(
                             types.Part.from_bytes(
                                 data=uploaded_file.getvalue(),
@@ -170,10 +196,9 @@ if prompt_text:
                             )
                         )
                     elif filename.endswith(".txt") or filename.endswith('.md'):
-                        # Handle Text/MD: Decode bytes to String and wrap in tags
+                        # Decode plain text and markdown files with explicit file boundary markers
                         text_data = uploaded_file.getvalue().decode("utf-8")
                         
-                        # Formatting for clearer AI understanding (XML-like structure)
                         text_part = f"""
                         === START OF FILE: {uploaded_file.name} ===
                         {text_data}
@@ -181,14 +206,15 @@ if prompt_text:
                         """
                         content_parts.append(text_part)
             
-            time.sleep(0.5) # Small delay for visual effect
+            time.sleep(0.5)
 
-            # --- STEP 2: CONTEXT RETRIEVAL ---
-            # Injecting past conversation history so the AI remembers context
+            # ------------------------------------------------------------------
+            # STEP 2: CONTEXT RETRIEVAL
+            # Inject prior conversation history excluding the current prompt
+            # ------------------------------------------------------------------
             st.write("🧠 Synchronizing conversation memory...")
             
             history_context = "PREVIOUS CONVERSATION HISTORY:\n"
-            # Loop through history excluding the latest prompt (to avoid duplication)
             for msg in st.session_state['message'][:-1]:
                 role = "User" if msg["role"] == "human" else "AI"
                 history_context += f"{role}: {msg['content']}\n"
@@ -196,33 +222,39 @@ if prompt_text:
             content_parts.append(history_context)
             time.sleep(0.5)
 
-            # --- STEP 3: QUERY INTEGRATION ---
-            # Combining the user's current question with the documents and history
+            # ------------------------------------------------------------------
+            # STEP 3: QUERY INTEGRATION
+            # Append the active user question to the payload
+            # ------------------------------------------------------------------
             st.write("🔗 Contextualizing user query...")
             current_query = f"CURRENT USER QUESTION: {prompt_text}"
             content_parts.append(current_query)
 
-            # --- STEP 4: TOKEN CALCULATION ---
-            # Calculating the "cost" or weight of the request
+            # ------------------------------------------------------------------
+            # STEP 4: TOKEN CALCULATION
+            # Compute total input tokens prior to model invocation
+            # ------------------------------------------------------------------
             st.write("📊 Analyzing token usage...")
             count_resp = client.models.count_tokens(
-                model="gemini-2.5-flash",
+                model="gemini-3.5-flash",
                 contents=content_parts
             )
             token_count = count_resp.total_tokens
             st.info(f"ℹ️ Input Tokens: {token_count:,} tokens sent to model.")
 
-            # --- STEP 5: GENERATION & STREAMING ---
-            # Configuring the model behavior and safety rails
+            # ------------------------------------------------------------------
+            # STEP 5: GENERATION & STREAMING
+            # Configure system instructions, safety thresholds, and stream response
+            # ------------------------------------------------------------------
             st.write("⚡ Gemini 2.5 Flash is thinking...")
             
-            # Optimized System Instruction for Document Analysis role
+            # System instruction enforcing grounding, citation, and target language
             system_instruction = f"""
             You are a highly capable Document Analysis AI.
             
             CORE INSTRUCTIONS:
             1. GROUNDING: Answer the user's question using ONLY the information found in the provided documents.
-            2. CITATION: Always mention the source file name (e.g., [Source: file.pdf]) to back up your claims.
+            2. CITATION: Always mention the source file name (e.g.,) to back up your claims.
             3. LIMITATION: If the answer is NOT in the documents, explicitly state: "I cannot find that information in the provided documents." Do not hallucinate.
             4. TONE: Professional, technical, and concise.
             5. CONTEXT: Use the 'Conversation History' to understand follow-up questions.
@@ -235,8 +267,7 @@ if prompt_text:
             - Example: If the user asks in English but {target_language} is 'Indonesian', you MUST answer in Indonesian.
             """
 
-            # Define Safety Settings to prevent the model from blocking valid content unnecessarily
-            # We set threshold to BLOCK_ONLY_HIGH to make it less sensitive
+            # Configure safety settings to minimize false-positive content blocks
             safety_settings = [
                 types.SafetySetting(
                     category="HARM_CATEGORY_HARASSMENT",
@@ -256,76 +287,80 @@ if prompt_text:
                 ),
             ]
 
+            # Assemble generation configuration with low temperature for factual grounding
             generate_config = types.GenerateContentConfig(
-                temperature = 0.3, # Low temperature for factual accuracy
-                system_instruction = system_instruction,
-                safety_settings = safety_settings
+                temperature=0.3,
+                system_instruction=system_instruction,
+                safety_settings=safety_settings
             )
 
-            # Initiate the Streaming Request
+            # Initiate the streaming content generation request
             response_stream = client.models.generate_content_stream(
-                model="gemini-2.5-flash",
+                model="gemini-3.5-flash",
                 contents=content_parts,
-                config = generate_config
+                config=generate_config
             )
 
-            # Update status to success before rendering text
+            # Mark orchestration status as complete before streaming output
             status.update(label="✅ Insight Generated! Streaming response...", state="complete", expanded=False)
         
-        # --- C. RENDER STREAMING RESPONSE ---
+        # ----------------------------------------------------------------------
+        # STREAMING RESPONSE RENDERING
+        # ----------------------------------------------------------------------
         with st.chat_message("ai"):
             placeholder = st.empty()
             full_text = ""
 
-            # Loop through the stream chunks as they arrive
+            # Iteratively render incoming text chunks with a typing cursor
             for chunk in response_stream:
                 try:
-                    # Check if the chunk contains text (it might be empty if blocked by safety filter)
                     if chunk.text:
                         full_text += chunk.text
-                        # Display text with a cursor effect ('▌')
                         placeholder.markdown(full_text + "▌") 
                 except Exception:
-                    # Handle Safety Filter blocks or Empty Chunks silently to avoid crashing
+                    # Silently bypass empty or safety-filtered chunks
                     pass
 
-            # Final render without the cursor
+            # Render final output without the cursor
             placeholder.markdown(full_text)
             answer = full_text
                 
+    # ==========================================================================
+    # 6. EXCEPTION HANDLING & ERROR ROUTING
+    # ==========================================================================
     except Exception as e:
         error_msg = str(e)
 
-        # Update the status container to show failure (red)
+        # Update status container to error state if initialized
         try:
             status.update(label="❌ Process Failed", state="error", expanded=True)
         except:
             pass
 
-        # 1. Handle API Quota Limits (429 / Resource Exhausted)
+        # Handle API quota and rate limit errors (HTTP 429)
         if "429" in error_msg or "Quota exceeded" in error_msg or "Resource exhausted" in error_msg:
             answer = "🚨 **API Quota Exceeded**\n\nI cannot complete this request because the Google Gemini API limit has been reached.\n\n**Solution:** Please wait a minute before trying again."
             st.error(answer)
 
-        # 2. Handle Invalid API Key (403 / 400)
+        # Handle invalid API key or permission errors (HTTP 400/403)
         elif "API key not valid" in error_msg or "403" in error_msg or "Permission denied" in error_msg:
             answer = "🔑 **Invalid API Key**\n\nAccess denied. Please check if the Google API Key entered in the sidebar is correct."
             st.error(answer)
 
-        # 3. Handle Safety Filters (If the entire request is blocked)
+        # Handle safety filter rejections
         elif "finish_reason" in error_msg and "SAFETY" in error_msg:
-             answer = "🛡️ **Safety Restriction**\n\nThe AI refused to generate a response because the content (either the PDF or the Question) triggered Google's safety filters."
-             st.warning(answer)
+            answer = "🛡️ **Safety Restriction**\n\nThe AI refused to generate a response because the content (either the PDF or the Question) triggered Google's safety filters."
+            st.warning(answer)
         
-        # 4. Handle Empty/Corrupt PDF Data errors
+        # Handle corrupt or unsupported file payload errors
         elif "image bytes" in error_msg or "mime_type" in error_msg:
-             answer = "📂 **File Error**\n\nOne of the uploaded files appears to be corrupted or has an unsupported format. Please try uploading a standard PDF or Text file."
-             st.error(answer)
+            answer = "📂 **File Error**\n\nOne of the uploaded files appears to be corrupted or has an unsupported format. Please try uploading a standard PDF or Text file."
+            st.error(answer)
 
-        # 5. Handle General Errors
+        # Handle all other unexpected system errors
         else:
             answer = f"❌ **System Error Occurred**\n\n**Details:** `{error_msg}`"
             st.error(answer)
 
-    # Save AI Response to Session State History
+    # Persist the AI response in session state history
     st.session_state["message"].append({"role": "ai", "content": answer})
